@@ -19,6 +19,7 @@ import {
   localGetDriverProfile,
   localSetStatus,
 } from "@/lib/drivers-local";
+import { DriverOrders } from "./DriverOrders";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 
 export function DriverDashboard() {
@@ -359,6 +360,8 @@ export function DriverDashboard() {
           </span>
         </button>
       </div>
+
+      <DriverOrders driverId={driver.id} isActive={isActive} />
 
       <section className="driver-reviews">
         <div className="driver-reviews-head">

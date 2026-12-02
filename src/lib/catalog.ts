@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { products as seedProducts, type Product } from "@/data/products";
-import { STARTER_SKUS } from "@/lib/inventory/starter-skus";
+import { STARTER_SKUS, photoForSku } from "@/lib/inventory/starter-skus";
 
 function publicClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -66,7 +66,13 @@ export async function getCatalogProducts(): Promise<{
         "Materials";
       const weight =
         (raw.weight as Product["weight"]) || starter?.weight || "medium";
+      const rawImg =
+        typeof raw.img === "string" && !raw.img.includes("images.unsplash.com")
+          ? raw.img
+          : "";
       const img =
+        rawImg ||
+        photoForSku(row.sku) ||
         (typeof raw.img === "string" && raw.img) ||
         starter?.img ||
         "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&q=80";

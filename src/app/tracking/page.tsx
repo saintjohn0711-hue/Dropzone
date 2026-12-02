@@ -1,109 +1,167 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { BrandHeader } from "@/components/BrandHeader";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
+import { STATUS_FLOW, statusIndex } from "@/lib/order-status";
 
-export default function TrackingPage() {
+type TrackedOrder = {
+  id: string;
+  status: string;
+  total_cents: number | null;
+  delivery_address: string | null;
+  contact_name: string | null;
+};
+type TrackedDriver = {
+  display_name: string;
+  vehicle_type: string;
+  vehicle_detail: string | null;
+  license_plate: string | null;
+  rating_avg: number | null;
+  drives_completed: number | null;
+} | null;
+
+function TrackingView() {
   const { t } = useLocale();
+  const params = useSearchParams();
+  const [orderId, setOrderId] = useState<string | null>(params.get("order"));
+  const [order, setOrder] = useState<TrackedOrder | null>(null);
+  const [driver, setDriver] = useState<TrackedDriver>(null);
+  const [error, setError] = useState<string | null>(null);
   const [tip, setTip] = useState<number | null>(null);
 
-  return (
-    <AppShell>
-      <BrandHeader titleKey="liveDrop" />
+  useEffect(() => {
+    if (orderId) return;
+    try {
+      const raw = localStorage.getItem("dz-last-order");
+      const last = raw ? JSON.parse(raw) : null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (last?.id) setOrderId(last.id);
+    } catch {
+      /* ignore */
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    if (!orderId) return;
+    let stop = false;
+    async function poll() {
+      try {
+        const res = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
+        const json = await res.json();
+        if (stop) return;
+        if (res.ok && json.ok) {
+          setOrder(json.order);
+          setDriver(json.driver);
+          setError(null);
+        } else {
+          setError(json.error || t.orderNotFound);
+        }
+      } catch {
+        if (!stop) setError(t.orderNotFound);
+      }
+    }
+    void poll();
+    const timer = setInterval(poll, 4000);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [orderId, t.orderNotFound]);
+
+  if (!orderId || error) {
+    return (
       <div className="tracking">
         <div className="map-placeholder">{t.mapStub}</div>
-        <h2 style={{ marginBottom: 6, fontSize: 20 }}>
-          {t.droppingSoon}
-        </h2>
-        <p style={{ color: "var(--muted)", marginBottom: 16 }}>
-          {t.etaLive}{" "}
-          <span style={{ color: "var(--live)" }}>{t.live}</span>
-        </p>
+        <p className="driver-reviews-empty">{error || t.trackNoOrder}</p>
+        <Link href="/" className="add-btn">
+          {t.newOrder}
+        </Link>
+      </div>
+    );
+  }
+  if (!order) return <p className="empty-state">{t.orderLoading}</p>;
 
-        <div className="status-steps">
-          <div className="step done">
-            <div className="step-dot">✓</div>
-            {t.confirmed}
-          </div>
-          <div className="step done">
-            <div className="step-dot">✓</div>
-            {t.pickedUp}
-          </div>
-          <div className="step current">
-            <div className="step-dot">→</div>
-            {t.enRoute}
-          </div>
-          <div className="step">
-            <div className="step-dot">●</div>
-            {t.delivered}
-          </div>
-        </div>
+  const idx = statusIndex(order.status);
+  const delivered = order.status === "delivered";
+  const stepLabels = [
+    t.confirmed,
+    t.driverAssigned,
+    t.pickedUp,
+    t.enRoute,
+    t.delivered,
+  ];
+  const title = [
+    t.trackWaitingTitle,
+    t.trackAcceptedTitle,
+    t.trackPickedUpTitle,
+    t.trackEnRouteTitle,
+    t.trackDeliveredTitle,
+  ][idx];
 
+  return (
+    <div className="tracking">
+      <div className="map-placeholder">{t.mapStub}</div>
+      <h2 style={{ marginBottom: 6, fontSize: 20 }}>{title}</h2>
+      <p style={{ color: "var(--muted)", marginBottom: 16, fontSize: 13 }}>
+        {t.trackOrderLabel} #{order.id.slice(0, 8)} ·{" "}
+        <span style={{ color: "var(--live)" }}>{t.live}</span>
+      </p>
+
+      <div className="status-steps">
+        {STATUS_FLOW.map((s, i) => (
+          <div
+            key={s}
+            className={`step${i < idx || delivered ? " done" : i === idx ? " current" : ""}`}
+          >
+            <div className="step-dot">{i < idx || delivered ? "✓" : i === idx ? "→" : "●"}</div>
+            {stepLabels[i]}
+          </div>
+        ))}
+      </div>
+
+      {driver ? (
         <div className="driver-card">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face"
-            alt="Alex M."
-            style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover" }}
-          />
+          <div className="driver-avatar">🚐</div>
           <div style={{ flex: 1 }}>
-            <strong>Alex M.</strong>
+            <strong>{driver.display_name}</strong>
             <br />
-            <span style={{ color: "var(--muted)", fontSize: 13 }}>4.9 ★ • 217 drops</span>
+            <span style={{ color: "var(--muted)", fontSize: 13 }}>
+              {driver.rating_avg ? `${Number(driver.rating_avg).toFixed(1)} ★ • ` : ""}
+              {driver.drives_completed ?? 0} drops
+            </span>
             <br />
             <span style={{ fontSize: 12, color: "var(--orange)" }}>{t.verified}</span>
           </div>
         </div>
+      ) : null}
 
+      {driver ? (
         <div className="soft-card" style={{ margin: "12px 0" }}>
           <strong>{t.vehicle}</strong>
           <br />
-          {t.vehicleDetail}
+          {driver.vehicle_detail || driver.vehicle_type}
           <br />
-          <span style={{ color: "var(--muted)", fontSize: 13 }}>{t.license}</span>
+          <span style={{ color: "var(--muted)", fontSize: 13 }}>
+            {driver.license_plate ? `${t.license.split(":")[0]}: ${driver.license_plate}` : ""}
+          </span>
         </div>
+      ) : null}
 
-        <div style={{ display: "flex", gap: 8, margin: "12px 0" }}>
-          <button
-            type="button"
-            style={{
-              flex: 1,
-              background: "var(--card)",
-              color: "var(--text)",
-              border: "1px solid var(--border)",
-              padding: 12,
-              borderRadius: 12,
-              fontWeight: 600,
-            }}
-          >
-            {t.call}
-          </button>
-          <Link
-            href="/chat"
-            style={{
-              flex: 1,
-              background: "var(--orange)",
-              color: "white",
-              border: "none",
-              padding: 12,
-              borderRadius: 12,
-              fontWeight: 600,
-              textAlign: "center",
-            }}
-          >
-            {t.chat}
-          </Link>
-        </div>
+      <div className="soft-card" style={{ margin: "12px 0" }}>
+        <strong>{t.deliveringTo}</strong> {order.delivery_address || "—"}
+        {order.contact_name ? (
+          <>
+            <br />
+            <span style={{ color: "var(--muted)" }}>{order.contact_name}</span>
+          </>
+        ) : null}
+      </div>
 
-        <div className="soft-card" style={{ marginBottom: 12 }}>
-          <strong>{t.deliveringTo}</strong> {t.jobsite}
-          <br />
-          <span style={{ color: "var(--muted)" }}>{t.contactAccess}</span>
-        </div>
-
+      {delivered ? (
         <div style={{ marginBottom: 12 }}>
           <strong style={{ fontSize: 14 }}>{t.tipDriver}</strong>
           <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
@@ -122,14 +180,23 @@ export default function TrackingPage() {
             {tip == null ? t.noTip : `${t.tipSelected} $${tip}`}
           </div>
         </div>
+      ) : null}
 
-        <div style={{ marginTop: 12, fontSize: 13, color: "var(--muted)" }}>
-          {t.liveUpdates}
-        </div>
-        <Link href="/" className="add-btn">
-          {t.newOrder}
-        </Link>
-      </div>
+      <div style={{ marginTop: 12, fontSize: 13, color: "var(--muted)" }}>{t.liveUpdates}</div>
+      <Link href="/" className="add-btn">
+        {t.newOrder}
+      </Link>
+    </div>
+  );
+}
+
+export default function TrackingPage() {
+  return (
+    <AppShell>
+      <BrandHeader titleKey="liveDrop" />
+      <Suspense fallback={<p className="empty-state">…</p>}>
+        <TrackingView />
+      </Suspense>
     </AppShell>
   );
 }

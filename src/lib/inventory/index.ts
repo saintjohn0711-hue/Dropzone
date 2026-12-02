@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BoxStoreScrubberSource } from "./box-store-scrubber";
 import { getHomeDepotConnectionStatus } from "./home-depot-connection";
+import { EXTRA_FEED_STORES, ExtraFeedSource } from "./extra-feed-source";
 import { HomeDepotInventorySource } from "./home-depot-source";
 import { LowesInventorySource } from "./lowes-source";
 import { SeedInventorySource } from "./seed-source";
@@ -26,6 +27,7 @@ export function getInventorySources(): StoreInventorySource[] {
     new BoxStoreScrubberSource(),
     new HomeDepotInventorySource(),
     new LowesInventorySource(),
+    ...EXTRA_FEED_STORES.map((c) => new ExtraFeedSource(c)),
   ];
 }
 
@@ -91,7 +93,7 @@ export async function runScrub(
   };
 }
 
-async function persistOffers(offers: InventoryOffer[]): Promise<number> {
+export async function persistOffers(offers: InventoryOffer[]): Promise<number> {
   const admin = createAdminClient();
   if (!admin) {
     throw new Error(
@@ -104,6 +106,10 @@ async function persistOffers(offers: InventoryOffer[]): Promise<number> {
     lowes: "Lowe's",
     local: "Local Suppliers",
     "office-depot": "Office Depot",
+    "ace-hardware": "Ace Hardware",
+    menards: "Menards",
+    "harbor-freight": "Harbor Freight",
+    walmart: "Walmart",
   };
 
   const storeSlugs = [...new Set(offers.map((o) => o.storeSlug))];

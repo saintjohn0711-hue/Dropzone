@@ -28,7 +28,22 @@ export const stores: StoreChip[] = [
   { id: "lowes", name: "Lowe's", dist: "2.4 mi" },
   { id: "local", name: "Local Suppliers", dist: "0.8 mi" },
   { id: "office-depot", name: "Office Depot", dist: "3.1 mi" },
+  { id: "ace-hardware", name: "Ace Hardware", dist: "" },
+  { id: "menards", name: "Menards", dist: "" },
+  { id: "harbor-freight", name: "Harbor Freight", dist: "" },
+  { id: "walmart", name: "Walmart", dist: "" },
 ];
+
+export const storeColors: Record<string, string> = {
+  "home-depot": "#f96302",
+  lowes: "#004990",
+  local: "#2f6b3c",
+  "office-depot": "#cc0000",
+  "ace-hardware": "#d6001c",
+  menards: "#0b6b3a",
+  "harbor-freight": "#e4002b",
+  walmart: "#0071ce",
+};
 
 export const categories = [
   "All",

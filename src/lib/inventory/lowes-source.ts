@@ -1,3 +1,4 @@
+import { FEED_STORES, feedUrlFor, fetchFeed } from "./feed";
 import { starterOffers } from "./starter-skus";
 import type { InventoryOffer, ScrubOptions, StoreInventorySource } from "./types";
 
@@ -11,6 +12,14 @@ export class LowesInventorySource implements StoreInventorySource {
   readonly label = "Lowe's (structured feed / starter SKUs)";
 
   async fetchOffers(options: ScrubOptions = {}): Promise<InventoryOffer[]> {
+    const cfg = FEED_STORES[1];
+    if (feedUrlFor(cfg)) {
+      try {
+        return await fetchFeed(cfg, undefined, options.limit);
+      } catch {
+        // fall through to partner proxy / starter SKUs
+      }
+    }
     const fromPartner = await fetchPartner("lowes", options);
     if (fromPartner) return fromPartner;
     return starterOffers("lowes", options.limit);

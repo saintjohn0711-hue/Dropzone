@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductImage } from "./ProductImage";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getVehicleOptions, type Product } from "@/data/products";
@@ -52,9 +53,11 @@ export function ProductDetail({ product }: { product: Product }) {
 
   return (
     <div className="product-detail">
-      <div
+      <ProductImage
         className="detail-img"
-        style={{ backgroundImage: `url(${product.img})` }}
+        img={product.img}
+        category={product.category}
+        storeSlug={product.storeSlug}
       />
       <h2 style={{ marginBottom: 8 }}>{product.name}</h2>
       <div style={{ color: "var(--muted)", marginBottom: 8 }}>{product.store}</div>

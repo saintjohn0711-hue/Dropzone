@@ -9,6 +9,8 @@ import {
   stores,
   type Product,
 } from "@/data/products";
+import { ProductImage } from "./ProductImage";
+import { storeColors } from "@/data/products";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 
 export function HomeBrowse({
@@ -27,22 +29,17 @@ export function HomeBrowse({
   const [showCount, setShowCount] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
-  const [hdStatus, setHdStatus] = useState<{
-    connected: boolean;
-    mode: string;
-    message: string;
+  const [feeds, setFeeds] = useState<{
+    liveCount: number;
+    total: number;
+    stores: { slug: string; name: string; connected: boolean }[];
   } | null>(null);
 
   useEffect(() => {
-    void fetch("/api/inventory/home-depot/status")
+    void fetch("/api/inventory/status")
       .then((r) => r.json())
       .then((j) => {
-        if (j?.ok)
-          setHdStatus({
-            connected: Boolean(j.connected),
-            mode: String(j.mode || "starter"),
-            message: String(j.message || ""),
-          });
+        if (j?.ok) setFeeds(j);
       })
       .catch(() => null);
   }, []);
@@ -58,25 +55,11 @@ export function HomeBrowse({
       });
       const json = await res.json();
       if (res.ok && json.ok) {
-        const hd = json.scrub?.homeDepot || json.homeDepot;
-        if (hd) {
-          setHdStatus({
-            connected: Boolean(hd.connected),
-            mode: String(hd.mode || "starter"),
-            message: String(hd.message || ""),
-          });
-        }
         const base = t.inventoryRefreshed.replace(
           "{n}",
           String(json.scrub?.persisted ?? 0),
         );
-        setRefreshMsg(
-          hd && !hd.connected
-            ? `${base} · ${t.inventoryHdNotConnected}`
-            : hd?.connected
-              ? `${base} · ${t.inventoryHdConnected}`
-              : base,
-        );
+        setRefreshMsg(base);
         router.refresh();
       } else {
         setRefreshMsg(json.error || t.inventoryRefreshError);
@@ -88,12 +71,19 @@ export function HomeBrowse({
     }
   }
 
+  const visibleStores = useMemo(() => {
+    const have = new Set(products.map((p) => p.storeSlug));
+    return stores.filter((s) => s.id === "all" || have.has(s.id));
+  }, [products]);
+
   const filtered = useMemo(() => {
     let list: Product[] = products.filter(
       (p) =>
         (category === "All" || p.category === category) &&
         (storeId === "all" || p.storeSlug === storeId) &&
-        p.name.toLowerCase().includes(query.toLowerCase()),
+        `${p.name} ${p.sku} ${p.category} ${p.store}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
     );
 
     if (sort === "price-asc") list = [...list].sort((a, b) => a.price - b.price);
@@ -118,15 +108,17 @@ export function HomeBrowse({
       </div>
 
       <div className="store-selector">
-        {stores.map((s) => (
+        {visibleStores.map((s) => (
           <button
             key={s.id}
             type="button"
             className={`store-chip${storeId === s.id ? " active" : ""}`}
             onClick={() => setStoreId(s.id)}
           >
+            {s.id !== "all" ? (
+              <i className="store-dot" style={{ background: storeColors[s.id] }} />
+            ) : null}
             {t.stores[s.id as keyof typeof t.stores] ?? s.name}
-            {s.dist ? ` • ${s.dist}` : ""}
           </button>
         ))}
       </div>
@@ -178,12 +170,16 @@ export function HomeBrowse({
         >
           {refreshing ? t.inventoryRefreshing : t.inventoryRefresh}
         </button>
-        {hdStatus ? (
+        {feeds ? (
           <span
-            className={`inventory-hd-pill ${hdStatus.connected ? "on" : "off"}`}
-            title={hdStatus.message}
+            className={`inventory-hd-pill ${feeds.liveCount > 0 ? "on" : "off"}`}
+            title={feeds.stores
+              .map((x) => `${x.name}: ${x.connected ? "live feed" : "starter catalog"}`)
+              .join("\n")}
           >
-            {hdStatus.connected ? t.inventoryHdConnected : t.inventoryHdConnect}
+            {feeds.liveCount > 0
+              ? `${feeds.liveCount}/${feeds.total} feeds live`
+              : "Demo catalog"}
           </span>
         ) : null}
         {refreshMsg ? <span className="inventory-refresh-msg">{refreshMsg}</span> : null}
@@ -192,12 +188,17 @@ export function HomeBrowse({
       <div className="products">
         {filtered.map((p) => (
           <Link key={p.id} href={`/product/${p.id}`} className="product-card">
-            <div
+            <ProductImage
               className="product-img"
-              style={{ backgroundImage: `url(${p.img})` }}
+              img={p.img}
+              category={p.category}
+              storeSlug={p.storeSlug}
             />
             <div className="product-info">
-              <span className="badge">{t.fastDrop}</span>
+              <div className="badge-row">
+                <span className="badge">{t.fastDrop}</span>
+                <span className={`stock-dot ${p.stockSignal}`}>{p.stock}</span>
+              </div>
               <div className="product-name">{p.name}</div>
               <div className="product-store">
                 {p.store} • {p.eta}

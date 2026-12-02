@@ -185,6 +185,10 @@ export const dictionaries = {
       lowes: "Lowe's",
       local: "Local Suppliers",
       "office-depot": "Office Depot",
+      "ace-hardware": "Ace Hardware",
+      menards: "Menards",
+      "harbor-freight": "Harbor Freight",
+      walmart: "Walmart",
     },
     categories: {
       All: "All",
@@ -392,6 +396,10 @@ export const dictionaries = {
       lowes: "Lowe's",
       local: "Proveedores locales",
       "office-depot": "Office Depot",
+      "ace-hardware": "Ace Hardware",
+      menards: "Menards",
+      "harbor-freight": "Harbor Freight",
+      walmart: "Walmart",
     },
     categories: {
       All: "Todo",

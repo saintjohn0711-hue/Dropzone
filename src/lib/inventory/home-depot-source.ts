@@ -2,6 +2,7 @@ import {
   getHomeDepotConnectionStatus,
   type HomeDepotConnectionMode,
 } from "./home-depot-connection";
+import { FEED_STORES, fetchFeed, rowToOffer, type FeedStoreConfig } from "./feed";
 import { starterOffers } from "./starter-skus";
 import type {
   InventoryOffer,
@@ -9,6 +10,8 @@ import type {
   StockSignal,
   StoreInventorySource,
 } from "./types";
+
+const HD: FeedStoreConfig = FEED_STORES[0];
 
 export type HomeDepotFetchMeta = {
   mode: HomeDepotConnectionMode;
@@ -41,7 +44,7 @@ export class HomeDepotInventorySource implements StoreInventorySource {
 
     try {
       if (status.mode === "impact_feed") {
-        const offers = await fetchImpactFeed(options.limit);
+        const offers = await fetchFeed(HD, undefined, options.limit);
         this.lastMeta = {
           mode: "impact_feed",
           connected: true,
@@ -88,182 +91,7 @@ export class HomeDepotInventorySource implements StoreInventorySource {
   }
 }
 
-function mapStock(raw: string | undefined | null): StockSignal {
-  const v = (raw || "").toLowerCase().replace(/\s+/g, "");
-  if (!v) return "unknown";
-  if (v.includes("instock") || v === "in_stock" || v === "available")
-    return "in_stock";
-  if (v.includes("limited")) return "limited";
-  if (v.includes("low")) return "low";
-  if (v.includes("outofstock") || v === "out" || v.includes("unavailable"))
-    return "out";
-  if (v.includes("preorder") || v.includes("backorder")) return "limited";
-  return "unknown";
-}
-
-function inferCategory(name: string, category?: string): string {
-  const blob = `${category || ""} ${name}`.toLowerCase();
-  if (/lumber|2x4|2x6|plywood|osb|stud|board|timber/.test(blob)) return "Lumber";
-  if (/wire|romex|breaker|outlet|electrical|led|gfci/.test(blob))
-    return "Electrical";
-  if (/pvc|pex|pipe|valve|plumbing|sharkbite/.test(blob)) return "Plumbing";
-  if (/screw|bolt|hanger|hardware|adhesive|lag/.test(blob)) return "Hardware";
-  if (/paint|primer|roller|tape/.test(blob)) return "Paint";
-  if (/drywall|cement|concrete|mortar|block|compound/.test(blob))
-    return "Materials";
-  return category?.split(/[>/]/).pop()?.trim() || "Materials";
-}
-
-async function fetchImpactFeed(limit?: number): Promise<InventoryOffer[]> {
-  const feedUrl = process.env.HOME_DEPOT_IMPACT_FEED_URL!.trim();
-  const headers: HeadersInit = { Accept: "application/json, text/csv, text/plain, */*" };
-  const user = process.env.HOME_DEPOT_IMPACT_USERNAME?.trim();
-  const pass = process.env.HOME_DEPOT_IMPACT_PASSWORD?.trim();
-  if (user && pass) {
-    headers.Authorization = `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
-  }
-  const bearer = process.env.HOME_DEPOT_IMPACT_TOKEN?.trim();
-  if (bearer) headers.Authorization = `Bearer ${bearer}`;
-
-  const res = await fetch(feedUrl, { headers, cache: "no-store" });
-  if (!res.ok) throw new Error(`Impact feed HTTP ${res.status}`);
-
-  const contentType = res.headers.get("content-type") || "";
-  const text = await res.text();
-  const now = new Date().toISOString();
-
-  let rows: Array<Record<string, string>>;
-  if (contentType.includes("json") || text.trim().startsWith("[") || text.trim().startsWith("{")) {
-    const parsed = JSON.parse(text) as
-      | Record<string, unknown>[]
-      | { items?: Record<string, unknown>[]; products?: Record<string, unknown>[] };
-    const list = Array.isArray(parsed)
-      ? parsed
-      : parsed.items || parsed.products || [];
-    rows = list.map((item) =>
-      Object.fromEntries(
-        Object.entries(item).map(([k, v]) => [k, v == null ? "" : String(v)]),
-      ),
-    );
-  } else {
-    rows = parseDelimited(text);
-  }
-
-  let offers: InventoryOffer[] = rows
-    .map((row) => rowToOffer(row, now))
-    .filter((o): o is InventoryOffer => o != null);
-
-  if (limit && limit > 0) offers = offers.slice(0, limit);
-  if (offers.length === 0) {
-    throw new Error("Impact feed parsed 0 products — check URL / format");
-  }
-  return offers;
-}
-
-function rowToOffer(
-  row: Record<string, string>,
-  now: string,
-): InventoryOffer | null {
-  const get = (...keys: string[]) => {
-    for (const key of keys) {
-      const found = Object.keys(row).find(
-        (k) => k.toLowerCase().replace(/[_\s]/g, "") === key.toLowerCase().replace(/[_\s]/g, ""),
-      );
-      if (found && row[found]?.trim()) return row[found].trim();
-    }
-    return "";
-  };
-
-  const sku =
-    get("Sku", "SKU", "CatalogItemId", "UniqueMerchantSKU", "ProductId", "Id") ||
-    "";
-  const name = get("Name", "ProductName", "Title", "ItemName");
-  const priceRaw = get(
-    "CurrentPrice",
-    "Price",
-    "SalePrice",
-    "Current_Price",
-    "OriginalPrice",
-  );
-  const price = Number(String(priceRaw).replace(/[^0-9.]/g, ""));
-  if (!sku || !name || !Number.isFinite(price) || price <= 0) return null;
-
-  const stock = mapStock(
-    get("StockAvailability", "Stock", "Availability", "InStock"),
-  );
-  const category = inferCategory(
-    name,
-    get("CategoryName", "Category", "CategoryPath", "PrimaryCategory"),
-  );
-  const img = get("ImageUrl", "Image_URL", "Image", "LargeImage");
-  const currency = get("Currency") || "USD";
-
-  return {
-    sku: sku.startsWith("HD-") ? sku : `HD-${sku}`,
-    storeSlug: "home-depot",
-    name,
-    price,
-    currency,
-    stockSignal: stock,
-    fetchedAt: now,
-    category,
-    raw: {
-      source: "home-depot-impact-feed",
-      img: img || undefined,
-      eta: "45 min",
-      weight: /cement|concrete|lumber|plywood|drywall|stud|block/i.test(name)
-        ? "heavy"
-        : /pipe|wire|paint|gallon/i.test(name)
-          ? "medium"
-          : "light",
-      category,
-      feedRow: row,
-    },
-  };
-}
-
 /** Minimal CSV/TSV parser (quoted fields supported). */
-function parseDelimited(text: string): Array<Record<string, string>> {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return [];
-  const delim = lines[0].includes("\t") ? "\t" : ",";
-  const headers = splitLine(lines[0], delim);
-  const out: Array<Record<string, string>> = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cols = splitLine(lines[i], delim);
-    if (cols.every((c) => !c.trim())) continue;
-    const row: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      row[h.trim()] = (cols[idx] ?? "").trim();
-    });
-    out.push(row);
-  }
-  return out;
-}
-
-function splitLine(line: string, delim: string): string[] {
-  const result: string[] = [];
-  let cur = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        cur += '"';
-        i++;
-      } else inQuotes = !inQuotes;
-      continue;
-    }
-    if (ch === delim && !inQuotes) {
-      result.push(cur);
-      cur = "";
-      continue;
-    }
-    cur += ch;
-  }
-  result.push(cur);
-  return result;
-}
 
 async function fetchPartnerRest(limit?: number): Promise<InventoryOffer[]> {
   const endpoint = process.env.HOME_DEPOT_API_ENDPOINT!.trim();
@@ -300,6 +128,7 @@ async function fetchPartnerRest(limit?: number): Promise<InventoryOffer[]> {
           Object.entries(item).map(([k, v]) => [k, v == null ? "" : String(v)]),
         ),
         now,
+        HD,
       ),
     )
     .filter((o): o is InventoryOffer => o != null)

@@ -123,8 +123,8 @@ select {
 
 .header-home {
   text-align: center;
-  padding: 28px 8px 14px;
-  min-height: 320px;
+  padding: 44px 8px 10px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -189,9 +189,10 @@ select {
 }
 
 .brand-logo {
-  height: clamp(240px, 34vh, 300px);
+  height: clamp(120px, 18vh, 160px);
   width: auto;
-  max-width: 98%;
+  max-width: 92%;
+  mix-blend-mode: multiply;
   margin: 0 auto;
   display: block;
   object-fit: contain;
@@ -1480,4 +1481,99 @@ select {
   border-color: var(--border);
   background: var(--olive-well);
   color: var(--dark);
+}
+
+/* ---- polish ---- */
+.search-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin-top: 0;
+  padding-top: 10px;
+  box-shadow: 0 6px 12px -8px rgba(44, 62, 47, 0.35);
+}
+.search-bar:focus-within {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(232, 93, 4, 0.15);
+}
+.product-card {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.product-card:active {
+  transform: scale(0.97);
+}
+.product-card:hover {
+  box-shadow: 0 6px 16px rgba(44, 62, 47, 0.16);
+}
+.store-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease;
+}
+.store-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.store-chip.active .store-dot {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9);
+}
+.badge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+}
+.badge-row .badge {
+  margin-bottom: 0;
+}
+.stock-dot {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--live);
+  white-space: nowrap;
+}
+.stock-dot::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+.stock-dot.limited { color: #b36200; }
+.stock-dot.low { color: #b3261e; }
+.product-tile {
+  background:
+    radial-gradient(circle at 80% 15%, rgba(255, 255, 255, 0.35), transparent 55%),
+    linear-gradient(135deg, var(--tile), color-mix(in srgb, var(--tile) 55%, #1a241c));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #fff;
+}
+.product-tile-icon {
+  font-size: 34px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+.detail-img.product-tile .product-tile-icon {
+  font-size: 64px;
+}
+.product-tile-cat {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.screen-area {
+  scroll-behavior: smooth;
 }

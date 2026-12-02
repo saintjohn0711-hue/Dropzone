@@ -24,6 +24,10 @@ const storeName: Record<string, string> = {
   lowes: "Lowe's",
   local: "Local Suppliers",
   "office-depot": "Office Depot",
+  "ace-hardware": "Ace Hardware",
+  menards: "Menards",
+  "harbor-freight": "Harbor Freight",
+  walmart: "Walmart",
 };
 
 /**
@@ -43,7 +47,7 @@ export async function getCatalogProducts(): Promise<{
       .from("product_offers")
       .select("sku, store_slug, price, currency, stock_signal, fetched_at, raw")
       .order("fetched_at", { ascending: false })
-      .limit(80);
+      .limit(1000);
 
     if (error || !data || data.length === 0) {
       return { products: seedProducts, source: "seed" };

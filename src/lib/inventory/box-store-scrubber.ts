@@ -1,4 +1,5 @@
 import { HomeDepotInventorySource } from "./home-depot-source";
+import { ExtraFeedSource, EXTRA_FEED_STORES } from "./extra-feed-source";
 import { LowesInventorySource } from "./lowes-source";
 import type { InventoryOffer, ScrubOptions, StoreInventorySource } from "./types";
 
@@ -19,14 +20,20 @@ export class BoxStoreScrubberSource implements StoreInventorySource {
       return new LowesInventorySource().fetchOffers(options);
     }
 
+    const extra = EXTRA_FEED_STORES.find((c) => c.slug === slug);
+    if (extra) return new ExtraFeedSource(extra).fetchOffers(options);
+
     // Fetch full store catalogs, then apply limit on the merged list
     // (avoids returning only Home Depot when limit is small).
     const childOpts = { ...options, limit: undefined };
-    const [hd, lw] = await Promise.all([
+    const [hd, lw, ...rest] = await Promise.all([
       new HomeDepotInventorySource().fetchOffers(childOpts),
       new LowesInventorySource().fetchOffers(childOpts),
+      ...EXTRA_FEED_STORES.map((c) =>
+        new ExtraFeedSource(c).fetchOffers(childOpts).catch(() => [] as InventoryOffer[]),
+      ),
     ]);
-    let merged = [...hd, ...lw];
+    let merged = [...hd, ...lw, ...rest.flat()];
     if (options.limit && options.limit > 0) {
       merged = merged.slice(0, options.limit);
     }

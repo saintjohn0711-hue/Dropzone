@@ -1577,3 +1577,35 @@ select {
 .screen-area {
   scroll-behavior: smooth;
 }
+
+/* ---- driver orders ---- */
+.driver-orders { margin: 4px 0 14px; }
+.orders-label {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted); margin: 10px 0 6px;
+}
+.order-card {
+  background: var(--card); border: 1.5px solid var(--border); border-radius: 14px;
+  padding: 12px 14px; margin-bottom: 8px;
+}
+.order-card-active { border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+.order-card-done { opacity: 0.8; }
+.order-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.order-card-addr { font-size: 14px; font-weight: 600; color: var(--dark); line-height: 1.35; }
+.order-card-addr span {
+  display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 2px;
+}
+.order-card-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.order-status-pill {
+  font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 4px 10px; border-radius: 999px; border: 1.5px solid var(--border);
+  background: var(--olive-well); color: var(--dark);
+}
+.order-status-pill.s-pending { background: #fff4ec; border-color: #e8b48a; color: #9a4b12; }
+.order-status-pill.s-delivered { background: #dff0e3; border-color: #9ec7a8; color: var(--live); }
+.order-action-btn {
+  width: 100%; margin-top: 10px; background: var(--orange); color: #fff; border: none;
+  border-radius: 12px; padding: 14px 16px; font-size: 16px; font-weight: 800; cursor: pointer;
+}
+.order-action-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.order-action-btn:active:not(:disabled) { transform: scale(0.98); }

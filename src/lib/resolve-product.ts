@@ -1,5 +1,5 @@
 import { products, type Product } from "@/data/products";
-import { STARTER_SKUS } from "@/lib/inventory/starter-skus";
+import { STARTER_SKUS, photoForSku } from "@/lib/inventory/starter-skus";
 
 const stockLabel: Record<string, string> = {
   in_stock: "In stock nearby",
@@ -35,7 +35,7 @@ export function resolveProduct(id: string): Product | undefined {
     eta: starter.eta,
     category: starter.category,
     weight: starter.weight,
-    img: starter.img,
+    img: photoForSku(starter.sku) ?? starter.img,
     stock: stockLabel[starter.stockSignal] ?? starter.stockSignal,
     stockSignal:
       starter.stockSignal === "in_stock" ||

@@ -23,6 +23,56 @@ const IMG = {
   drywall: "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&q=80",
 };
 
+/** Product photos in /public/products, keyed by SKU. */
+export const SKU_PHOTOS: Record<string, string> = {
+  "HD-100011884": "lumber-2x4",
+  "HD-100320784": "plywood",
+  "HD-100011902": "lumber-2x6",
+  "HD-202047154": "osb",
+  "HD-100010866": "post-4x4",
+  "LW-1000182341": "lumber-2x4",
+  "LW-1000053352": "pine-1x6",
+  "LW-5001598801": "cdx-plywood",
+  "LW-1000182467": "portland-cement",
+  "HD-100145756": "concrete-mix",
+  "HD-100318471": "mortar-mix",
+  "LW-1000119022": "concrete-mix",
+  "LW-1000318844": "concrete-block",
+  "HD-202701188": "sand-bag",
+  "LW-1000118965": "drywall",
+  "HD-100040995": "drywall-fire",
+  "HD-100321442": "joint-compound",
+  "LW-1000175533": "drywall-tape",
+  "LW-5001588122": "corner-bead",
+  "HD-100117259": "romex-12",
+  "HD-100404314": "romex-14",
+  "LW-1000127788": "outlet-box",
+  "LW-1000134410": "gfci",
+  "HD-206075253": "breaker",
+  "LW-1000288199": "shop-light",
+  "LW-5001599977": "pvc-pipe",
+  "HD-100137998": "pvc-pipe-sched40",
+  "HD-100344887": "pex",
+  "LW-1000156621": "ball-valve",
+  "LW-1000199033": "pvc-elbows",
+  "HD-100172204": "push-fitting",
+  "HD-100153609": "structural-screws",
+  "LW-1000123456": "deck-screws",
+  "HD-100111234": "carriage-bolts",
+  "LW-1000167780": "joist-hanger",
+  "HD-100198765": "adhesive-tubes",
+  "LW-5001600123": "lag-screws",
+  "HD-100187088": "paint-interior",
+  "LW-1000221144": "paint-exterior",
+  "HD-202699001": "painters-tape",
+  "LW-1000255667": "roller-kit",
+};
+
+export function photoForSku(sku: string): string | null {
+  const f = SKU_PHOTOS[sku];
+  return f ? `/products/${f}.jpg` : null;
+}
+
 export const STARTER_SKUS: StarterSku[] = [
   // —— Lumber (HD + Lowe’s) ——
   {
@@ -513,7 +563,7 @@ export function starterOffers(
       source: "starter-sku-feed",
       store: s.storeSlug,
       weight: s.weight,
-      img: s.img,
+      img: photoForSku(s.sku) ?? s.img,
       eta: s.eta,
       note: "Structured starter catalog — replace with partner API when available",
     },
